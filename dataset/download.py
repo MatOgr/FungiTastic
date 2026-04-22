@@ -75,9 +75,6 @@ class FungiTasticDownloader:
         self.climatic = climatic
         self.masks = masks
 
-        self.fungi_path = self.save_path / "FungiTastic"
-        self.fungi_path.mkdir(parents=True, exist_ok=True)
-
     def download_file(self, url: str, tool: str = "wget") -> Path:
         """
         Downloads a zip file from a specified URL using wget or curl.
@@ -92,9 +89,9 @@ class FungiTasticDownloader:
         Raises:
             RuntimeError: If the file download fails.
         """
-        target_file = self.fungi_path / Path(url).name
+        target_file = self.save_path / Path(url).name
         cmd = (
-            ["wget", "-nc", "-P", str(self.fungi_path), url]
+            ["wget", "-nc", "-P", str(self.save_path), url]
             if tool == "wget"
             else ["curl", "-O", str(target_file), url]
         )
@@ -147,7 +144,7 @@ class FungiTasticDownloader:
     def download_metadata(self) -> None:
         """Downloads and extracts the metadata zip file."""
         metadata_url = f"{self.DOWNLOAD_ROOT}/metadata.zip"
-        self.download_and_extract(metadata_url, self.fungi_path / "metadata")
+        self.download_and_extract(metadata_url, self.save_path / "metadata")
 
     def download_images(self, subset: str, size: str) -> None:
         """
@@ -162,24 +159,26 @@ class FungiTasticDownloader:
         )
         for split in splits:
             img_link = self.generate_img_link(subset=subset, size=size, split=split)
-            self.download_and_extract(img_link, self.fungi_path / "images")
+            self.download_and_extract(img_link, self.save_path / "images")
 
     def download_satellite_data(self) -> None:
         """Downloads and extracts satellite data (NIR and RGB)."""
         satellite_files = ["satellite_NIR.zip", "satellite_RGB.zip"]
         for file in satellite_files:
             satellite_link = f"{self.DOWNLOAD_ROOT}/{file}"
-            self.download_and_extract(satellite_link, self.fungi_path / "satelliteImages")
+            self.download_and_extract(
+                satellite_link, self.save_path / "satelliteImages"
+            )
 
     def download_climatic_data(self) -> None:
         """Downloads and extracts climatic data."""
         climatic_url = f"{self.DOWNLOAD_ROOT}/climatic.zip"
-        self.download_and_extract(climatic_url, self.fungi_path / "climaticData")
+        self.download_and_extract(climatic_url, self.save_path / "climaticData")
 
     def download_masks(self) -> None:
         """Downloads and extracts mask data."""
         masks_url = f"{self.DOWNLOAD_ROOT}/masks.zip"
-        self.download_and_extract(masks_url, self.fungi_path / "masks")
+        self.download_and_extract(masks_url, self.save_path / "masks")
 
     def generate_img_link(self, subset: str, size: str, split: str) -> str:
         """
