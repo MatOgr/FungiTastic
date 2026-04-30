@@ -1,0 +1,22 @@
+[project]
+name = "fungitastic"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "pandas",
+    "matplotlib",
+    "ipykernel",
+    "opencv-python",
+    "torch",
+    "torchvision",
+    "pyyaml",
+]
+
+[tool.ruff]
+select = ["E", "F", "W", "C90"]
+line-length = 120
+
+[tool.ruff.format]
+quote-style = "single"
