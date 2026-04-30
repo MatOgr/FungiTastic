@@ -1,24 +1,24 @@
+import json
 from pathlib import Path
 
-import torch
-import pandas as pd
-import json
+import faiss
 import numpy as np
-
+import pandas as pd
+import torch
 from fgvc.core.metrics import classification_scores
 from tqdm import tqdm
-import faiss
 
 
 class Classifier(torch.nn.Module):
     """Base classifier class that provides common functionality for different classification approaches.
-    
+
     This abstract class implements the evaluation pipeline and results saving functionality.
     Subclasses must implement the make_prediction method and name property.
     """
+
     def __init__(self, device):
         """Initialize the classifier.
-        
+
         Args:
             device (str): Device to run the model on ('cuda' or 'cpu')
         """
@@ -30,13 +30,13 @@ class Classifier(torch.nn.Module):
 
     def make_prediction(self, x):
         """Make predictions for input embeddings.
-        
+
         Args:
             x: Input embeddings to classify
-            
+
         Returns:
             tuple: (predictions, confidence_scores)
-            
+
         Raises:
             NotImplementedError: Must be implemented by subclasses
         """
@@ -45,10 +45,10 @@ class Classifier(torch.nn.Module):
     @property
     def name(self):
         """Get the name of the classifier.
-        
+
         Returns:
             str: Name of the classifier
-            
+
         Raises:
             NotImplementedError: Must be implemented by subclasses
         """
@@ -73,9 +73,11 @@ class Classifier(torch.nn.Module):
                 confidences.extend(conf.cpu().numpy())
                 is_correct.extend((cls == labels).cpu().numpy())
 
-        cls_scores = classification_scores(np.array(predictions) if len(probabilities) == 0 else np.array(probabilities),
-                                           np.array(gts),
-                                           top_k=3 if probs is not None else 1)
+        cls_scores = classification_scores(
+            np.array(predictions) if len(probabilities) == 0 else np.array(probabilities),
+            np.array(gts),
+            top_k=3 if probs is not None else 1,
+        )
 
         print(cls_scores)
 
@@ -110,15 +112,16 @@ class Classifier(torch.nn.Module):
 
 class PrototypeClassifier(Classifier):
     """Classifier that uses class prototypes (centroids) for classification.
-    
+
     This classifier computes the mean embedding for each class during training
     and classifies new samples based on cosine similarity to these prototypes.
     """
+
     def __init__(self, train_embeddings, device='cuda'):
         """Initialize the prototype classifier.
-        
+
         Args:
-            train_embeddings (list): List of C torch arrays of shape [N_C, D] where N_C is the number 
+            train_embeddings (list): List of C torch arrays of shape [N_C, D] where N_C is the number
                 of training samples of class C and D is the dimensionality of the embeddings
             device (str, optional): Device to run the model on. Defaults to 'cuda'.
         """
@@ -132,12 +135,14 @@ class PrototypeClassifier(Classifier):
         if mode == 'centroid':
             class_prototypes = torch.stack([class_embs.mean(dim=0) for class_embs in embeddings])
         else:
-            raise ValueError(f"Unknown prototype classifier mode: {mode}")
+            raise ValueError(f'Unknown prototype classifier mode: {mode}')
         return class_prototypes
 
     def make_prediction(self, embeddings, plot_sim_hist=False, ret_probs=False):
         # compute the cosine similarity of each embedding to each prototype
-        similarities = torch.nn.functional.cosine_similarity(embeddings.unsqueeze(1), self.class_prototypes.unsqueeze(0), dim=-1)
+        similarities = torch.nn.functional.cosine_similarity(
+            embeddings.unsqueeze(1), self.class_prototypes.unsqueeze(0), dim=-1
+        )
         # get the class with the highest similarity
         cls = torch.argmax(similarities, dim=1)
         probs = torch.nn.functional.softmax(similarities, dim=1)
@@ -146,6 +151,7 @@ class PrototypeClassifier(Classifier):
 
         if plot_sim_hist:
             import matplotlib.pyplot as plt
+
             plt.hist(similarities[1].cpu().numpy(), bins=100)
             plt.show()
         if ret_probs:
@@ -156,15 +162,16 @@ class PrototypeClassifier(Classifier):
 
 class NNClassifier(Classifier):
     """Nearest Neighbor classifier using FAISS for efficient similarity search.
-    
+
     This classifier stores all training embeddings and classifies new samples
     by finding the nearest neighbor in the training set.
     """
+
     def __init__(self, train_embeddings, device='cuda'):
         """Initialize the nearest neighbor classifier.
-        
+
         Args:
-            train_embeddings (list): List of C torch arrays of shape [N_C, D] where N_C is the number 
+            train_embeddings (list): List of C torch arrays of shape [N_C, D] where N_C is the number
                 of training samples of class C and D is the dimensionality of the embeddings
             device (str, optional): Device to run the model on. Defaults to 'cuda'.
         """
@@ -180,7 +187,7 @@ class NNClassifier(Classifier):
         """
         # compute the similarity of each embedding to each prototype
         # embeddings - [N, D], class_prototypes - [C, D]
-        similarities, indices = self.index.search(embeddings.cpu().numpy(),1)
+        similarities, indices = self.index.search(embeddings.cpu().numpy(), 1)
         # get the classes for the indices
         cls = self.idx2cls[indices.squeeze()]
         # get the confidence of the prediction
@@ -214,9 +221,11 @@ class NNClassifier(Classifier):
                 confidences.extend(conf)
                 is_correct.extend((cls == labels.numpy()))
 
-        cls_scores = classification_scores(np.array(predictions) if len(probabilities) == 0 else np.array(probabilities),
-                                           np.array(gts),
-                                           top_k=3 if probs is not None else 1)
+        cls_scores = classification_scores(
+            np.array(predictions) if len(probabilities) == 0 else np.array(probabilities),
+            np.array(gts),
+            top_k=3 if probs is not None else 1,
+        )
 
         print(cls_scores)
 

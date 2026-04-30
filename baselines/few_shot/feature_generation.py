@@ -1,45 +1,46 @@
-from types import SimpleNamespace
-from typing import Sequence
 import argparse
 import os
+import sys
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Sequence
 
 import numpy as np
+import open_clip
+import pandas as pd
 import torch
 import yaml
-from tqdm import tqdm
-from transformers import CLIPProcessor, CLIPModel
-from torchvision import transforms as tfms
-from timm.data import IMAGENET_DEFAULT_MEAN, IMAGENET_DEFAULT_STD
-import pandas as pd
 from PIL import Image
-import open_clip
+from timm.data import IMAGENET_DEFAULT_MEAN, IMAGENET_DEFAULT_STD
+from torchvision import transforms as tfms
+from tqdm import tqdm
+from transformers import CLIPModel, CLIPProcessor
 
-import sys
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '../../../')))
 
 
 from dataset.fungi import FungiTastic
 
-DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
+DEVICE = 'cuda' if torch.cuda.is_available() else 'cpu'
 
 
 class FeatureExtractor(torch.nn.Module):
     """Base class for feature extraction from images using various vision models.
-    
+
     This abstract class provides common functionality for extracting and normalizing
     image features using different vision models like CLIP, DINOv2, etc.
     """
+
     def __init__(self, device):
         super(FeatureExtractor, self).__init__()
         self.device = device
 
     def extract_features(self, image_path):
         """Extract features from an image.
-        
+
         Args:
             image_path: Path to the image or PIL Image object
-            
+
         Returns:
             Normalized feature embeddings
         """
@@ -52,10 +53,10 @@ class FeatureExtractor(torch.nn.Module):
     @staticmethod
     def normalize_embedding(embs):
         """Normalize the embedding vectors to unit length (L2 normalization).
-        
+
         Args:
             embs: Raw embedding tensor
-            
+
         Returns:
             Normalized embeddings in range [-1, 1]
         """
@@ -66,10 +67,10 @@ class FeatureExtractor(torch.nn.Module):
     @staticmethod
     def quantize_normalized_embedding(embs):
         """Quantize normalized embeddings to 8-bit unsigned integers.
-        
+
         Args:
             embs: Normalized embeddings in range [-1, 1]
-            
+
         Returns:
             Quantized embeddings as numpy array of uint8
         """
@@ -84,6 +85,7 @@ class FeatureExtractor(torch.nn.Module):
 
 class DinoV2(FeatureExtractor):
     """Feature extractor using Facebook's DINOv2 vision transformer model."""
+
     def __init__(self, device):
         super(DinoV2, self).__init__(device)
         self.model = None
@@ -91,7 +93,7 @@ class DinoV2(FeatureExtractor):
 
     def load(self, model_name='vitb14_reg'):
         """Load DINOv2 model weights.
-        
+
         Args:
             model_name: Name of the DINOv2 model variant to load
         """
@@ -107,10 +109,10 @@ class DinoV2(FeatureExtractor):
 
     def extract_features(self, image):
         """Extract features from an image using DINOv2.
-        
+
         Args:
             image: PIL Image object
-            
+
         Returns:
             Normalized feature embeddings
         """
@@ -124,30 +126,32 @@ class DinoV2(FeatureExtractor):
         return norm_features
 
     @staticmethod
-    def get_transform(resize_size: int = 224,
-                mean: Sequence[float] = IMAGENET_DEFAULT_MEAN,
-                std: Sequence[float] = IMAGENET_DEFAULT_STD,
-        ):
+    def get_transform(
+        resize_size: int = 224,
+        mean: Sequence[float] = IMAGENET_DEFAULT_MEAN,
+        std: Sequence[float] = IMAGENET_DEFAULT_STD,
+    ):
         """Get the image transformation pipeline for DINOv2.
-        
+
         Args:
             resize_size: Size to resize images to
             mean: Normalization mean values
             std: Normalization standard deviation values
-            
+
         Returns:
             Composition of image transformations
         """
         transforms_list = [
             tfms.Resize((resize_size, resize_size), interpolation=tfms.InterpolationMode.BICUBIC),
             tfms.ToTensor(),
-            tfms.Normalize(mean=mean, std=std)
+            tfms.Normalize(mean=mean, std=std),
         ]
         return tfms.Compose(transforms_list)
 
 
 class CLIP(FeatureExtractor):
     """Feature extractor using OpenAI's CLIP model."""
+
     def __init__(self, device):
         super(CLIP, self).__init__(device)
         self.model = None
@@ -157,12 +161,12 @@ class CLIP(FeatureExtractor):
 
     def load(self, model_name='clip-vit-base-patch32'):
         """Load CLIP model weights and processor.
-        
+
         Args:
             model_name: Name of the CLIP model variant to load
         """
-        model = CLIPModel.from_pretrained(f"openai/{model_name}")
-        processor = CLIPProcessor.from_pretrained(f"openai/{model_name}")
+        model = CLIPModel.from_pretrained(f'openai/{model_name}')
+        processor = CLIPProcessor.from_pretrained(f'openai/{model_name}')
 
         model.to(self.device)
 
@@ -171,10 +175,10 @@ class CLIP(FeatureExtractor):
 
     def extract_features(self, image):
         """Extract features from an image using CLIP.
-        
+
         Args:
             image: PIL Image object
-            
+
         Returns:
             Normalized feature embeddings
         """
@@ -192,9 +196,10 @@ class CLIP(FeatureExtractor):
 
 class BioCLIP(CLIP):
     """Feature extractor using BioCLIP model, specialized for biological images."""
+
     def load(self, model_name='bioclip'):
         """Load BioCLIP model weights and processor.
-        
+
         Args:
             model_name: Name of the BioCLIP model variant to load
         """
@@ -205,10 +210,10 @@ class BioCLIP(CLIP):
 
     def extract_features(self, image):
         """Extract features from an image using BioCLIP.
-        
+
         Args:
             image: PIL Image object
-            
+
         Returns:
             Normalized feature embeddings
         """
@@ -226,10 +231,10 @@ class BioCLIP(CLIP):
 
 def get_model(model_name):
     """Factory function to create and load the appropriate feature extractor model.
-    
+
     Args:
         model_name: Name of the model to load ('clip', 'dinov2', or 'bioclip')
-        
+
     Returns:
         Loaded and configured feature extractor model
     """
@@ -249,7 +254,7 @@ def get_model(model_name):
 
 def generate_embeddings(data_path, feature_path, model_name='clip', data_split='val'):
     """Generate and save image embeddings for the FungiTastic dataset.
-    
+
     Args:
         data_path: Path to the dataset root directory
         feature_path: Path where feature embeddings will be saved
@@ -268,7 +273,7 @@ def generate_embeddings(data_path, feature_path, model_name='clip', data_split='
             task='closed',
             data_subset='FewShot',
             transform=None,
-            )
+        )
 
         if model_name == 'dinov2':
             feature_folder = os.path.join(feature_path, f'{model_name}_vit_b')
@@ -321,15 +326,18 @@ def generate_embeddings(data_path, feature_path, model_name='clip', data_split='
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Generate embeddings for fungi dataset')
-    parser.add_argument('--config_path', type=str, default='/home.stud/janoukl1/projects/fungi_code_public/FungiTastic/scripts/baselines/few_shot/config/fs.yaml',  
-                        help='Path to the config file',)
+    parser.add_argument(
+        '--config_path',
+        type=str,
+        default='/home.stud/janoukl1/projects/fungi_code_public/FungiTastic/scripts/baselines/few_shot/config/fs.yaml',
+        help='Path to the config file',
+    )
     args = parser.parse_args()
 
-    with open(args.config_path, "r") as f:
+    with open(args.config_path, 'r') as f:
         cfg = yaml.safe_load(f)
     cfg = SimpleNamespace(**cfg)
 
-    generate_embeddings(data_path=cfg.data_path, model_name=cfg.model, data_split=cfg.split, feature_path=cfg.feature_path)
-
-
-
+    generate_embeddings(
+        data_path=cfg.data_path, model_name=cfg.model, data_split=cfg.split, feature_path=cfg.feature_path
+    )

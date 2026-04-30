@@ -1,8 +1,4 @@
-from typing import List
 import os
-import numpy as np
-from PIL import Image
-import torch
 
 import groundingdino.datasets.transforms as T
 import numpy as np
@@ -13,32 +9,29 @@ from groundingdino.util.inference import predict
 from groundingdino.util.slconfig import SLConfig
 from groundingdino.util.utils import clean_state_dict
 from huggingface_hub import hf_hub_download
-
+from PIL import Image
 from segment_anything.build_sam import sam_model_registry
 from segment_anything.predictor import SamPredictor
 
 # Mapping of SAM model types to their corresponding checkpoint filenames
-MODEL2FILENAME = {
-    "vit_h": "sam_vit_h_4b8939.pth",
-    "vit_l": "sam_vit_l_0b3195.pth",
-    "vit_b": "sam_vit_b_01ec64.pth"
-}
+MODEL2FILENAME = {'vit_h': 'sam_vit_h_4b8939.pth', 'vit_l': 'sam_vit_l_0b3195.pth', 'vit_b': 'sam_vit_b_01ec64.pth'}
 
 # URLs for downloading SAM model checkpoints
 SAM_MODEL_URLS = {
-    "vit_h": "https://dl.fbaipublicfiles.com/segment_anything/sam_vit_h_4b8939.pth",
-    "vit_l": "https://dl.fbaipublicfiles.com/segment_anything/sam_vit_l_0b3195.pth",
-    "vit_b": "https://dl.fbaipublicfiles.com/segment_anything/sam_vit_b_01ec64.pth"
+    'vit_h': 'https://dl.fbaipublicfiles.com/segment_anything/sam_vit_h_4b8939.pth',
+    'vit_l': 'https://dl.fbaipublicfiles.com/segment_anything/sam_vit_l_0b3195.pth',
+    'vit_b': 'https://dl.fbaipublicfiles.com/segment_anything/sam_vit_b_01ec64.pth',
 }
+
 
 class GDINOSAM:
     """
-    A wrapper class that combines Grounding-DINO and SAM (Segment Anything Model) for end-to-end object detection and segmentation.
-    
+    A wrapper class combining Grounding-DINO and SAM (Segment Anything Model) for end2end object detection&segmentation.
+
     This class provides a unified interface for:
     1. Detecting objects using Grounding-DINO based on text prompts
     2. Generating segmentation masks using SAM for the detected objects
-    
+
     Attributes:
         text_prompt (str): The text prompt used for object detection
         dataframes_dir (str): Directory for storing dataframes (if needed)
@@ -53,9 +46,9 @@ class GDINOSAM:
         self,
         ckpt_path: str,
         text_prompt: str,
-        dataframes_dir: str = "",
-        sam_type: str = "vit_h",
-        dino_version: str = "B",
+        dataframes_dir: str = '',
+        sam_type: str = 'vit_h',
+        dino_version: str = 'B',
         return_prompts: bool = False,
     ):
         """
@@ -71,8 +64,8 @@ class GDINOSAM:
         """
         self.text_prompt = text_prompt
         self.dataframes_dir = dataframes_dir
-        self.name = "gdino_sam"
-        self.device = "cpu"
+        self.name = 'gdino_sam'
+        self.device = 'cpu'
         self._build_sam(sam_type, ckpt_path)
         self._build_dino(dino_version, return_prompts)
         self.image_transform = get_image_transform()
@@ -111,11 +104,11 @@ class GDINOSAM:
                 mask = np.maximum(mask, m.cpu().numpy())
 
         extra = {
-            "confs_gdino": gdino_logits,
-            "confs_seg" : seg_confs,
-            "n_inst"    : len(masks),
-            "phrases"   : phrases,
-            "boxes"     : boxes,
+            'confs_gdino': gdino_logits,
+            'confs_seg': seg_confs,
+            'n_inst': len(masks),
+            'phrases': phrases,
+            'boxes': boxes,
         }
         return mask, extra
 
@@ -143,16 +136,10 @@ class GDINOSAM:
             version (str): Version of Grounding-DINO to use ('B' or 'T')
             return_prompts (bool): Whether to return prompts in predictions
         """
-        ckpt_repo_id = "ShilongLiu/GroundingDINO"
-        ckpt_filename = (
-            "groundingdino_swinb_cogcoor.pth" if version == "B" else "groundingdino_swint_ogc.pth"
-        )
-        ckpt_cfg = (
-            "GroundingDINO_SwinB.cfg.py" if version == "B" else "GroundingDINO_SwinT_OGC.py"
-        )
-        self.groundingdino = load_model_hf(
-            repo_id=ckpt_repo_id, filename=ckpt_filename, ckpt_config_filename=ckpt_cfg
-        )
+        ckpt_repo_id = 'ShilongLiu/GroundingDINO'
+        ckpt_filename = 'groundingdino_swinb_cogcoor.pth' if version == 'B' else 'groundingdino_swint_ogc.pth'
+        ckpt_cfg = 'GroundingDINO_SwinB.cfg.py' if version == 'B' else 'GroundingDINO_SwinT_OGC.py'
+        self.groundingdino = load_model_hf(repo_id=ckpt_repo_id, filename=ckpt_filename, ckpt_config_filename=ckpt_cfg)
         self.return_prompts = return_prompts
 
     def _predict_sam(self, image_pil: Image.Image, boxes: torch.Tensor):
@@ -178,7 +165,7 @@ class GDINOSAM:
             point_coords=None, point_labels=None, boxes=tb.to(self.device), multimask_output=False
         )
         return masks.cpu().squeeze(1), iou_preds.cpu().numpy()
-    
+
     def _predict_gdino(self, image_pil, text_prompt, box_threshold, text_threshold):
         """
         Detect objects using Grounding-DINO based on the text prompt.
@@ -196,13 +183,15 @@ class GDINOSAM:
                 - phrases: Detected phrases
         """
         image_trans, _ = self.image_transform(image_pil, None)
-        boxes, logits, phrases = predict(model=self.groundingdino,
-                                         image=image_trans,
-                                         caption=text_prompt,
-                                         box_threshold=box_threshold,
-                                         text_threshold=text_threshold,
-                                         remove_combined=self.return_prompts,
-                                         device='cpu')
+        boxes, logits, phrases = predict(
+            model=self.groundingdino,
+            image=image_trans,
+            caption=text_prompt,
+            box_threshold=box_threshold,
+            text_threshold=text_threshold,
+            remove_combined=self.return_prompts,
+            device='cpu',
+        )
         W, H = image_pil.size
         boxes = box_ops.box_cxcywh_to_xyxy(boxes) * torch.Tensor([W, H, W, H])
 
@@ -223,7 +212,9 @@ def load_model_hf(repo_id, filename, ckpt_config_filename=None, model_config_pat
     Returns:
         model: Loaded model instance
     """
-    assert model_config_path is not None or ckpt_config_filename is not None, "Please provide either model config path or checkpoint config filename"
+    assert model_config_path is not None or ckpt_config_filename is not None, (
+        'Please provide either model config path or checkpoint config filename'
+    )
     if model_config_path is None:
         config_file = hf_hub_download(repo_id=repo_id, filename=ckpt_config_filename)
     else:
@@ -236,7 +227,7 @@ def load_model_hf(repo_id, filename, ckpt_config_filename=None, model_config_pat
     cache_file = hf_hub_download(repo_id=repo_id, filename=filename)
     checkpoint = torch.load(cache_file, map_location='cpu')
     log = model.load_state_dict(clean_state_dict(checkpoint['model']), strict=False)
-    print(f"Model loaded from {cache_file} \n => {log}")
+    print(f'Model loaded from {cache_file} \n => {log}')
     model.eval()
     return model
 
@@ -248,9 +239,11 @@ def get_image_transform():
     Returns:
         T.Compose: Image transformation pipeline
     """
-    transform = T.Compose([
-        T.RandomResize([800], max_size=1333),
-        T.ToTensor(),
-        T.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
-    ])
+    transform = T.Compose(
+        [
+            T.RandomResize([800], max_size=1333),
+            T.ToTensor(),
+            T.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
+        ]
+    )
     return transform

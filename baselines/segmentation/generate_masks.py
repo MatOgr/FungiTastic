@@ -1,21 +1,21 @@
+import argparse
+import os
+import sys
 from pathlib import Path
 from types import SimpleNamespace
-import argparse
 
-import numpy as np
 import matplotlib.pyplot as plt
 import yaml
 from PIL import Image
-import os
 from tqdm import tqdm
 
-import sys
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '../../')))
 
 
-from dataset.fungi import FungiTastic
-from mask_generator import GDINOSAM
 import pandas as pd
+from mask_generator import GDINOSAM
+
+from dataset.fungi import FungiTastic
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -23,12 +23,12 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 def im2mask_path(im_path, mask_dir, img_dir):
     """
     Convert an image path to its corresponding mask path.
-    
+
     Args:
         im_path (str): Path to the input image
         mask_dir (str): Directory where masks should be saved
         img_dir (str): Root directory of the images
-        
+
     Returns:
         str: Path where the mask should be saved
     """
@@ -40,7 +40,7 @@ def im2mask_path(im_path, mask_dir, img_dir):
 def generate_masks(mask_gen, dataset, mask_dir, dataframes_dir=None, vis=False):
     """
     Generate segmentation masks for all images in the dataset using the provided mask generator.
-    
+
     Args:
         mask_gen: Mask generator model (e.g. GDINOSAM)
         dataset: Dataset containing images to process
@@ -60,13 +60,13 @@ def generate_masks(mask_gen, dataset, mask_dir, dataframes_dir=None, vis=False):
 
         # Create mask directory structure if it doesn't exist
         if i == 0:
-            print(f"Creating mask directory {mask_path}")
+            print(f'Creating mask directory {mask_path}')
             Path(os.path.dirname(mask_path)).mkdir(parents=True, exist_ok=True)
 
         # Ensure input is PIL Image
         if not isinstance(img_pil, Image.Image):
             img_pil = Image.fromarray(img_pil)
-            
+
         # Generate mask using the model
         mask, extra = mask_gen.predict(img_pil)
 
@@ -94,16 +94,16 @@ def generate_masks(mask_gen, dataset, mask_dir, dataframes_dir=None, vis=False):
     # Save metadata if requested
     if dataframes_dir is not None:
         df = pd.DataFrame(df_data)
-        df.to_hdf(os.path.join(dataframes_dir, f'masks_info.h5'), key='df', mode='w')
+        df.to_hdf(os.path.join(dataframes_dir, 'masks_info.h5'), key='df', mode='w')
 
 
 def get_mask_generator(cfg):
     """
     Initialize and return a mask generator model.
-    
+
     Args:
         cfg: Configuration object containing model parameters
-        
+
     Returns:
         GDINOSAM: Initialized mask generator model
     """
@@ -117,7 +117,7 @@ def get_mask_generator(cfg):
 def main(cfg):
     """
     Main function to generate masks for the fungi dataset.
-    
+
     Args:
         cfg: Configuration object containing dataset and model parameters
     """
@@ -135,11 +135,7 @@ def main(cfg):
     )
 
     # Generate masks
-    generate_masks(
-        mask_gen=mask_gen,
-        dataset=dataset,
-        mask_dir=cfg.mask_path
-    )
+    generate_masks(mask_gen=mask_gen, dataset=dataset, mask_dir=cfg.mask_path)
 
 
 if __name__ == '__main__':
@@ -149,7 +145,7 @@ if __name__ == '__main__':
     args = parser.parse_args()
 
     # Load configuration from YAML file
-    with open(args.config_path, "r") as f:
+    with open(args.config_path, 'r') as f:
         cfg = yaml.safe_load(f)
     cfg = SimpleNamespace(**cfg)
 

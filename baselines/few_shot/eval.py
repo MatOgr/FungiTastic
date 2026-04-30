@@ -1,22 +1,22 @@
-from pathlib import Path
-from types import SimpleNamespace
 import argparse
 import os
-
 import sys
+from pathlib import Path
+from types import SimpleNamespace
+
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '../../../')))
 
 import numpy as np
 import torch
 import yaml
+from scripts.baselines.few_shot.classifier import NNClassifier, PrototypeClassifier
 
 from dataset.feature_fungi import FeatureFungiTastic
-from scripts.baselines.few_shot.classifier import PrototypeClassifier, NNClassifier
 
 
 def get_dataloader(test_dataset, batch_size=256, num_workers=0):
     """Creates a DataLoader for the test dataset with specified batch size and workers.
-    
+
     Args:
         test_dataset: Dataset to create loader for
         batch_size: Number of samples per batch
@@ -36,7 +36,7 @@ def get_dataloader(test_dataset, batch_size=256, num_workers=0):
 
 def get_classifier_cls(classifier_name):
     """Returns the appropriate classifier class based on the name.
-    
+
     Args:
         classifier_name: Either 'centroid' for PrototypeClassifier or 'nn' for NNClassifier
     """
@@ -45,15 +45,15 @@ def get_classifier_cls(classifier_name):
     elif classifier_name == 'nn':
         return NNClassifier
     else:
-        raise ValueError(f"Classifier {classifier_name} not implemented")
+        raise ValueError(f'Classifier {classifier_name} not implemented')
 
 
 def get_classifier_embeddings(dataset_train):
     """Extracts embeddings for each class from the training dataset.
-    
+
     Args:
         dataset_train: Training dataset containing class embeddings
-        
+
     Returns:
         tuple: (class_embeddings, empty_classes)
             - class_embeddings: List of tensors containing embeddings for each class
@@ -75,7 +75,7 @@ def get_classifier_embeddings(dataset_train):
 
 def test_fungi(path_out, data_path, feature_path, feature_model, classifier_name, split, debug=False):
     """Evaluates a few-shot classifier on the Fungi dataset.
-    
+
     Args:
         path_out: Directory to save results
         data_path: Path to the dataset
@@ -85,8 +85,8 @@ def test_fungi(path_out, data_path, feature_path, feature_model, classifier_name
         split: Dataset split to evaluate on
         debug: If True, runs only 3 batches for quick testing
     """
-    features_file_train = os.path.join(feature_path, feature_model, "224x224_train.h5")
-    features_file_eval = os.path.join(feature_path, feature_model, f"224x224_{split}.h5")
+    features_file_train = os.path.join(feature_path, feature_model, '224x224_train.h5')
+    features_file_eval = os.path.join(feature_path, feature_model, f'224x224_{split}.h5')
 
     dataset_train = FeatureFungiTastic(
         root=data_path,
@@ -108,9 +108,9 @@ def test_fungi(path_out, data_path, feature_path, feature_model, classifier_name
         transform=None,
     )
 
-    exp_name = f"eval_{feature_model}_{split}_{classifier_name}"
+    exp_name = f'eval_{feature_model}_{split}_{classifier_name}'
 
-    print(f"Evaluating {exp_name}")
+    print(f'Evaluating {exp_name}')
 
     dataloader = get_dataloader(test_dataset=dataset_eval)
 
@@ -129,22 +129,32 @@ def test_fungi(path_out, data_path, feature_path, feature_model, classifier_name
 
 def main(cfg):
     """Main function that runs the evaluation based on configuration.
-    
+
     Args:
         cfg: Configuration object containing all necessary parameters
     """
-    test_fungi(path_out=cfg.path_out, data_path=cfg.data_path, feature_path=cfg.feature_path,
-               feature_model=cfg.feature_model, classifier_name=cfg.classifier, split=cfg.split,
-               debug=cfg.debug)
+    test_fungi(
+        path_out=cfg.path_out,
+        data_path=cfg.data_path,
+        feature_path=cfg.feature_path,
+        feature_model=cfg.feature_model,
+        classifier_name=cfg.classifier,
+        split=cfg.split,
+        debug=cfg.debug,
+    )
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Evaluation')
-    parser.add_argument('--config_path', type=str, default='/home.stud/janoukl1/projects/fungi_code_public/FungiTastic/scripts/baselines/few_shot/config/fs.yaml',  
-                        help='Path to the config file',)
+    parser.add_argument(
+        '--config_path',
+        type=str,
+        default='/home.stud/janoukl1/projects/fungi_code_public/FungiTastic/scripts/baselines/few_shot/config/fs.yaml',
+        help='Path to the config file',
+    )
     args = parser.parse_args()
 
-    with open(args.config_path, "r") as f:
+    with open(args.config_path, 'r') as f:
         cfg = yaml.safe_load(f)
     cfg = SimpleNamespace(**cfg)
 

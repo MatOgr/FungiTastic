@@ -1,12 +1,12 @@
 import os
-from typing import Dict, List, Optional, Tuple
 
 import matplotlib.pyplot as plt
 import pandas as pd
-import torch
 import torchvision.transforms as T
-from image_dataset import ImageDataset
 from matplotlib import style
+from torch import Tensor
+
+from dataset.image_dataset import ImageDataset
 
 style.use('seaborn-v0_8-whitegrid')
 
@@ -22,36 +22,36 @@ class FungiTastic(ImageDataset):
         'genus', 'specificEpithet', 'hasCoordinate', 'species',
         'iucnRedListCategory', 'substrate', 'latitude', 'longitude',
         'coorUncert', 'observationID', 'region', 'district',
-        'filename','category_id', 'metaSubstrate', 'poisonous',
-        'elevation', 'landcover','biogeographicalRegion', 'image_path'
+        'filename', 'category_id', 'metaSubstrate', 'poisonous',
+        'elevation', 'landcover', 'biogeographicalRegion', 'image_path'
     ]
     """
 
-    SUBSET2SIZES: Dict[str, List[str]] = {
+    SUBSET2SIZES: dict[str, list[str]] = {
         'all': ['300', '500'],
         'FewShot': ['300', '500'],
         'Mini': ['300', '500', '720', 'fullsize'],
     }
 
-    SUBSET2SPLITS: Dict[str, List[str]] = {
+    SUBSET2SPLITS: dict[str, list[str]] = {
         'all': ['train', 'val', 'test', 'dna'],
         'FewShot': ['train', 'val', 'test'],
         'Mini': ['train', 'val', 'test', 'dna'],
     }
 
-    SPLIT2STR: Dict[str, str] = {
+    SPLIT2STR: dict[str, str] = {
         'train': 'Train',
         'val': 'Val',
         'test': 'Test',
         'dna': 'DNA-Test',
     }
 
-    TASK2STR: Dict[str, str] = {
+    TASK2STR: dict[str, str] = {
         'open': 'OpenSet',
         'closed': 'ClosedSet',
     }
 
-    SUBSET_SPLIT2TASKS: Dict[str, Dict[str, List[str]]] = {
+    SUBSET_SPLIT2TASKS: dict[str, dict[str, list[str]]] = {
         'all': {
             'train': ['closed'],
             'val': ['open', 'closed'],
@@ -83,7 +83,13 @@ class FungiTastic(ImageDataset):
         transform: T.Compose = None,
         **kwargs,
     ):
-        df = self.get_df(root_path=root, split=split, size=size, task=task, data_subset=data_subset)
+        df = self.get_df(
+            root_path=root,
+            split=split,
+            size=size,
+            task=task,
+            data_subset=data_subset,
+        )
 
         assert 'image_path' in df
         self.df = df
@@ -117,7 +123,7 @@ class FungiTastic(ImageDataset):
         """
         return self.df['category_id'].iloc[idx]
 
-    def __getitem__(self, idx: int) -> Tuple[torch.Tensor, Optional[int], str]:
+    def __getitem__(self, idx: int) -> tuple[Tensor, int, str]:
         """
         Get item (image, class ID, and file path) by index.
 
@@ -125,7 +131,7 @@ class FungiTastic(ImageDataset):
             idx (int): Index of the element.
 
         Returns:
-            Tuple[torch.Tensor, Optional[int], str]: Image tensor, class ID, and file path.
+            tuple[torch.Tensor, Optional[int], str]: Image tensor, class ID, and file path.
         """
         return super().__getitem__(idx)
 
@@ -146,12 +152,9 @@ class FungiTastic(ImageDataset):
         assert data_subset in FungiTastic.SUBSETS, (
             f'Invalid subset: {data_subset}. Available subsets are: {FungiTastic.SUBSETS}'
         )
-        assert split in [
-            'train',
-            'val',
-            'test',
-            'dna',
-        ], f"Invalid split: {split}. Available splits are: ['train', 'val', 'test', 'dna']"
+        assert split in ['train', 'val', 'test', 'dna'], (
+            f"Invalid split: {split}. Available splits are: ['train', 'val', 'test', 'dna']"
+        )
         assert size in FungiTastic.SUBSET2SIZES[data_subset], (
             f'Invalid size: {size}. Available sizes for subset '
             f'{data_subset} are: {FungiTastic.SUBSET2SIZES[data_subset]}'
@@ -166,7 +169,9 @@ class FungiTastic(ImageDataset):
         )
 
     @staticmethod
-    def get_valid_meta_combinations(data_subset: str = None) -> List[Dict[str, str]]:
+    def get_valid_meta_combinations(
+        data_subset: str | None = None,
+    ) -> list[dict[str, str]]:
         """
         Get all valid combinations of dataset parameters.
 
@@ -175,7 +180,7 @@ class FungiTastic(ImageDataset):
                 Specific subset to get combinations for. If None, returns combinations for all subsets.
 
         Returns:
-            List[Dict[str, str]]: List of valid parameter combinations.
+            list[dict[str, str]]: list of valid parameter combinations.
         """
         combinations = []
         subsets = [data_subset] if data_subset else FungiTastic.SUBSETS
@@ -189,7 +194,7 @@ class FungiTastic(ImageDataset):
 
     @staticmethod
     def get_df(
-        root_path: str,
+        data_path: str,
         split: str = 'val',
         task: str = 'closed',
         size: str = '300',
@@ -217,15 +222,13 @@ class FungiTastic(ImageDataset):
         task_str = f'-{FungiTastic.TASK2STR[task]}' if len(tasks_for_split) > 1 else ''
 
         df_path = os.path.join(
-            root_path,
+            data_path,
             'metadata',
             subfolder_str,
             f'FungiTastic{data_subset_str}{task_str}-{FungiTastic.SPLIT2STR[split]}.csv',
         )
         df = pd.read_csv(df_path)
-        df['image_path'] = df.filename.apply(
-            lambda x: os.path.join(root_path, 'images', subfolder_str, split, f'{size}p', x)
-        )
+        df['image_path'] = df.filename.apply(lambda x: os.path.join(data_path, subfolder_str, split, f'{size}p', x))
         return df
 
     def show_sample(self, idx: int) -> None:
@@ -235,14 +238,14 @@ class FungiTastic(ImageDataset):
         Args:
             idx (int): Index of the sample to display.
         """
-        image, category_id, file_path = self.__getitem__(idx)
+        image, category_id, _file_path = self.__getitem__(idx)
         class_name = self.category_id2label[category_id] if category_id is not None else '[TEST]'
         plt.imshow(image)
         plt.title(f'Class: {class_name}; id: {idx}')
         plt.axis('off')
         plt.show()
 
-    def get_category_idxs(self, category_id: int) -> List[int]:
+    def get_category_idxs(self, category_id: int) -> list[int]:
         """
         Get all indexes of a specific class ID.
 
@@ -250,7 +253,7 @@ class FungiTastic(ImageDataset):
             category_id (int): Class ID to search for.
 
         Returns:
-            List[int]: List of indexes that belong to the specified class ID.
+            list[int]: list of indexes that belong to the specified class ID.
         """
         return self.df[self.df.category_id == category_id].index.tolist()
 

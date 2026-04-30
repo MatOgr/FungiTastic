@@ -1,5 +1,4 @@
 import os.path as osp
-import os
 
 import numpy as np
 import pyproj
@@ -13,8 +12,8 @@ class DataCubeExtractor:
         tile_bbox: tuple,
         band_index: int = 1,
         padding: float = 1,
-        lat_column: str = "latitude",
-        lon_column: str = "longitude",
+        lat_column: str = 'latitude',
+        lon_column: str = 'longitude',
     ):
         self.tile_bbox = tile_bbox
         self.band_index = band_index
@@ -33,15 +32,12 @@ class DataCubeExtractor:
     def load_raster(self, raster_path: str) -> bool:
         """Returns 'tile has data'"""
 
-        with rasterio.open(raster_path, "r") as tif_file:
-
+        with rasterio.open(raster_path, 'r') as tif_file:
             meta = tif_file.meta
-            meta.update(
-                count=tif_file.count
-            )  # update the count of the meta to match the number of layers
+            meta.update(count=tif_file.count)  # update the count of the meta to match the number of layers
 
             self.transformer = pyproj.Transformer.from_crs(
-                "epsg:4326", tif_file.crs, always_xy=True
+                'epsg:4326', tif_file.crs, always_xy=True
             )  # xx = lon, yy = lat
 
             self.x_resolution, self.y_resolution = tif_file.res[:2]
@@ -72,41 +68,30 @@ class DataCubeExtractor:
         """
 
         # convert the lat, lon coordinates to raster EPSG.
-        x_index, y_index = self._item_to_tile_index(
-            item
-        )  # x: left->right, y: top->bottom
+        x_index, y_index = self._item_to_tile_index(item)  # x: left->right, y: top->bottom
 
-        if (x_index and y_index) and (
-            y_index <= self.tile_data.shape[0] and x_index <= self.tile_data.shape[1]
-        ):
+        if (x_index and y_index) and (y_index <= self.tile_data.shape[0] and x_index <= self.tile_data.shape[1]):
             if self.tile_data[y_index, x_index] == 0:
-                return self._search_radius_mean_indexed(
-                    x_index, y_index, radius_index=1
-                )
+                return self._search_radius_mean_indexed(x_index, y_index, radius_index=1)
             data_point_value = int(self.tile_data[y_index, x_index])
 
             return data_point_value if data_point_value > -1000 else None
 
         else:
-            print(f"Item {item} not in tile {self.tile_bbox}. Increase padding?")
+            print(f'Item {item} not in tile {self.tile_bbox}. Increase padding?')
             return None
 
     def _item_to_tile_index(self, item: tuple[float, float]):
-        item_x, item_y = self.transformer.transform(
-            yy=item[self.lat_column], xx=item[self.lon_column]
-        )
+        item_x, item_y = self.transformer.transform(yy=item[self.lat_column], xx=item[self.lon_column])
 
         if (self.left <= item_x <= self.right) and (self.bottom <= item_y <= self.top):
             x_index = int((item_x - self.left) / self.x_resolution)
-            y_index = int((item_y - self.bottom) / self.y_resolution
-            )
+            y_index = int((item_y - self.bottom) / self.y_resolution)
 
             return x_index, y_index
         return None, None
 
-    def _search_radius_mean_indexed(
-        self, x_index: int, y_index: int, radius_index: int = 1
-    ) -> float:
+    def _search_radius_mean_indexed(self, x_index: int, y_index: int, radius_index: int = 1) -> float:
         """Search around the given index for the max value. Returns 0 if no value is found."""
         try:
             return self.tile_data[
@@ -144,10 +129,8 @@ class ImageDataCubeExtractor(DataCubeExtractor):
 
     def save_tile_image(self, tile_image_output_dir: str) -> None:
         """Saves whole tile"""
-        assert osp.isdir(
-            tile_image_output_dir
-        ), f"Photo output directory '{tile_image_output_dir}' does not exist!"
-        assert self.tile_data is not None, "Tile data not loaded!"
+        assert osp.isdir(tile_image_output_dir), f"Photo output directory '{tile_image_output_dir}' does not exist!"
+        assert self.tile_data is not None, 'Tile data not loaded!'
 
         start_latitude = self.tile_bbox[0]
         start_longitude = self.tile_bbox[1]
@@ -156,7 +139,7 @@ class ImageDataCubeExtractor(DataCubeExtractor):
 
         image = Image.fromarray(
             tile_data,
-            "L",
+            'L',
         )
 
         # PlotID = int(row['PlotID'])
@@ -172,14 +155,14 @@ class ImageDataCubeExtractor(DataCubeExtractor):
 
         image_path = osp.join(
             tile_image_output_dir,
-            f"lat-({start_latitude:+03.1f})_lon-({start_longitude:+03.1f}).jpeg",
+            f'lat-({start_latitude:+03.1f})_lon-({start_longitude:+03.1f}).jpeg',
         )
         image.save(image_path)
 
     def save_patch_image(self, item, tile_image_output_dir: str) -> str:
         """Saves patch surrounding the item"""
 
-        assert self.tile_data is not None, "Tile data not loaded!"
+        assert self.tile_data is not None, 'Tile data not loaded!'
 
         index_x, index_y = self._item_to_tile_index(item)
         patch_tile = self._select_image_patch(index_x, index_y, self.image_patch_size)
@@ -189,19 +172,17 @@ class ImageDataCubeExtractor(DataCubeExtractor):
 
         image = Image.fromarray(
             patch_tile,
-            "L",
+            'L',
         )
 
-        image_name = f"{item.observationID}.jpeg"
+        image_name = f'{item.observationID}.jpeg'
 
-        image_path = tile_image_output_dir + "/" + image_name
-        image.save(image_path, "JPEG", quality=100)
+        image_path = tile_image_output_dir + '/' + image_name
+        image.save(image_path, 'JPEG', quality=100)
 
         return image_path
 
-    def _select_image_patch(
-        self, index_x: int, index_y: int, patch_size: int
-    ) -> np.ndarray:
+    def _select_image_patch(self, index_x: int, index_y: int, patch_size: int) -> np.ndarray:
         left_x = max(index_x - patch_size // 2, 0)
         right_x = min(index_x + patch_size // 2, self.tile_data.shape[1])
         top_y = max(index_y - patch_size // 2, 0)
@@ -209,12 +190,9 @@ class ImageDataCubeExtractor(DataCubeExtractor):
 
         patch_tile = self.tile_data[top_y:bottom_y, left_x:right_x]
 
-        if (
-            self.image_patch_size != patch_tile.shape[0]
-            or self.image_patch_size != patch_tile.shape[1]
-        ):
+        if self.image_patch_size != patch_tile.shape[0] or self.image_patch_size != patch_tile.shape[1]:
             print(
-                f"Cropped image {patch_tile.shape} does not match patch size {self.image_patch_size}! Increase padding?"
+                f'Cropped image {patch_tile.shape} does not match patch size {self.image_patch_size}! Increase padding?'
             )
 
         return patch_tile

@@ -2,7 +2,7 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from datacube_extractor import DataCubeExtractor, ImageDataCubeExtractor
+from datacube_extractor import DataCubeExtractor
 
 
 def get_quarter_dates(year: str, quarter: str) -> str:
@@ -13,20 +13,20 @@ def get_quarter_dates(year: str, quarter: str) -> str:
     :return: string with reference to given quarter and string
     """
     if quarter == 1:
-        return f"{year - 1}.12.02..{year}.03.20"
+        return f'{year - 1}.12.02..{year}.03.20'
     if quarter == 2:
-        return f"{year}.03.21..{year}.06.24"
+        return f'{year}.03.21..{year}.06.24'
     if quarter == 3:
-        return f"{year}.06.25..{year}.09.12"
+        return f'{year}.06.25..{year}.09.12'
     if quarter == 4:
-        return f"{year}.09.13..{year}.12.01"
+        return f'{year}.09.13..{year}.12.01'
 
 
 def create_tile_bboxes(
     metadata,
     tile_size_deg,
-    latitude_col="lat",
-    longitude_col="lon",
+    latitude_col='lat',
+    longitude_col='lon',
 ) -> list:
     """
     Creates squared tiles of a given size that fits within given extend.
@@ -60,9 +60,7 @@ def create_tile_bboxes(
     return tile_bboxes
 
 
-def get_metadata_in_tile(
-    metadata, tile_bbox, latitude_col="lat", longitude_col="lon", padding=0.25
-):
+def get_metadata_in_tile(metadata, tile_bbox, latitude_col='lat', longitude_col='lon', padding=0.25):
     """
     Returns all observations for a given tile + a little bit around based on padding.
     :param metadata: pd.dataframe with species observations  metadata
@@ -89,31 +87,27 @@ def search_tile(
     tile_bbox: tuple,
     raster_path: str,
     tile_image_output_dir: str = None,
-    lat_column: str = "lat",
-    lon_column: str = "lon",
+    lat_column: str = 'lat',
+    lon_column: str = 'lon',
 ) -> dict[int, Any]:
     # try:
     df_in_tile = get_metadata_in_tile(position_df, tile_bbox, lat_column, lon_column)
     if len(df_in_tile) == 0:
         return {}
 
-    extractor = DataCubeExtractor(
-        tile_bbox, band_index=1, lat_column=lat_column, lon_column=lon_column
-    )
+    extractor = DataCubeExtractor(tile_bbox, band_index=1, lat_column=lat_column, lon_column=lon_column)
     # extractor = ImageDataCubeExtractor(tile_bbox, band_index=1, image_patch_size=64)
 
     has_data = extractor.load_raster(raster_path)
 
     if not has_data:
-        print(f"No data in tile {tile_bbox}")
+        print(f'No data in tile {tile_bbox}')
         return {}
 
     extracted_values_indexed = {}
     for index, row in df_in_tile.iterrows():
         extracted_values_indexed[index] = extractor[row]
         if tile_image_output_dir:
-            extractor.save_patch_image(
-                item=row, tile_image_output_dir=tile_image_output_dir
-            )
+            extractor.save_patch_image(item=row, tile_image_output_dir=tile_image_output_dir)
 
     return {k: v for k, v in extracted_values_indexed.items() if v is not None}
