@@ -19,7 +19,7 @@ The following example downloads the metadata (common for all subsets) and the 'F
 dataset subset with the image resolution of 300px
 and saves it in the current directory. The argument 'save_path' is required.
    
-```
+```bash
 cd dataset
 python download.py --metadata --images --subset "m" --size "300" --save_path "./"  
 ```
@@ -38,7 +38,7 @@ After extraction, the zip files are deleted.
 
 Downloading segmentation masks, climate data and satellite images:
 
-```
+```bash
 cd datasets
 python download.py --masks --climatic --satellite --save_path "./"  
 ```
@@ -53,7 +53,7 @@ To download the data, you have to:
 1. Register and login to Kaggle.
 2. Install Kaggle API `pip install kaggle`
 4. Store Kaggle login settings and locally.
-   ```
+   ```bash
    !mkdir ~/.kaggle
    !touch ~/.kaggle/kaggle.json
    api_token = {"username":"FILL YOUR USERNAME","key":"FILL YOUR APIKEY"}
