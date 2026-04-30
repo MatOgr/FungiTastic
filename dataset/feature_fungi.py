@@ -1,7 +1,7 @@
 import os
 from typing import Tuple, Any
 import yaml
-
+from types import SimpleNamespace
 
 import torch
 import torchvision.transforms as T
