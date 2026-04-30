@@ -134,6 +134,7 @@ dmypy.json
 
 # Environment
 .idea/
+.vscode/
 runs/
 wandb/
 metadata/
